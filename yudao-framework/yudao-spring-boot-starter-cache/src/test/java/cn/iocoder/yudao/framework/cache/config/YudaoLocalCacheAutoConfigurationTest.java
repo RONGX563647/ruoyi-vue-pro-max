@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.framework.cache.config;
 
-import cn.iocoder.yudao.framework.common.util.cache.LocalCacheFactory;
-import cn.iocoder.yudao.framework.common.util.cache.LocalCaches;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheFactory;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCaches;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

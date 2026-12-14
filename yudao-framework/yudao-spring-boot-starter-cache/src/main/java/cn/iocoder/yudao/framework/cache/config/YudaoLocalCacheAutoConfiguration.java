@@ -1,9 +1,9 @@
 package cn.iocoder.yudao.framework.cache.config;
 
-import cn.iocoder.yudao.framework.cache.caffeine.CaffeineLocalCacheFactory;
-import cn.iocoder.yudao.framework.cache.guava.GuavaLocalCacheFactory;
-import cn.iocoder.yudao.framework.cache.jetcache.JetCacheLocalCacheFactory;
-import cn.iocoder.yudao.framework.common.util.cache.LocalCacheFactory;
+import cn.iocoder.yudao.framework.cache.core.caffeine.CaffeineLocalCacheFactory;
+import cn.iocoder.yudao.framework.cache.core.guava.GuavaLocalCacheFactory;
+import cn.iocoder.yudao.framework.cache.core.jetcache.JetCacheLocalCacheFactory;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

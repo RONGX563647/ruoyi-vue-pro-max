@@ -1,5 +1,11 @@
 package cn.iocoder.yudao.framework.common.util.cache;
 
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCache;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheFactory;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheLoader;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheOptions;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCaches;
+
 import java.time.Duration;
 
 /**
@@ -15,7 +21,7 @@ public class CacheUtils {
     /**
      * 本地缓存最大缓存数量
      */
-    private static final Integer CACHE_MAX_SIZE = LocalCacheOptions.DEFAULT_MAXIMUM_SIZE;
+    private static final Integer CACHE_MAX_SIZE = LocalCacheOptions.MAXIMUM_SIZE_DEFAULT;
 
     /**
      * 构建异步刷新的 LocalCache 对象

@@ -1,0 +1,3 @@
+cn.iocoder.yudao.framework.cache.core.guava.GuavaLocalCacheFactory
+cn.iocoder.yudao.framework.cache.core.caffeine.CaffeineLocalCacheFactory
+cn.iocoder.yudao.framework.cache.core.jetcache.JetCacheLocalCacheFactory

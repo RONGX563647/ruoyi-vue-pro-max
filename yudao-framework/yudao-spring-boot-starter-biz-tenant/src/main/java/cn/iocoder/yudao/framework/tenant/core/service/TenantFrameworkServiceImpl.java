@@ -3,8 +3,8 @@ package cn.iocoder.yudao.framework.tenant.core.service;
 import cn.iocoder.yudao.framework.common.biz.system.tenant.TenantCommonApi;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.cache.CacheUtils;
-import cn.iocoder.yudao.framework.common.util.cache.LocalCache;
-import cn.iocoder.yudao.framework.common.util.cache.LocalCacheLoader;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCache;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheLoader;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Duration;

@@ -1,5 +1,11 @@
 package cn.iocoder.yudao.framework.common.util.cache;
 
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCache;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheFactory;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheLoader;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheOptions;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCaches;
+import cn.iocoder.yudao.framework.common.util.cache.support.LocalCacheSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -9,8 +15,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link CacheUtils} 的单元测试
@@ -36,7 +40,7 @@ public class CacheUtilsTest {
         assertEquals("value-a", cache.get("a"));
 
         assertNotNull(factory.options);
-        assertEquals(LocalCacheOptions.DEFAULT_MAXIMUM_SIZE, factory.options.getMaximumSize());
+        assertEquals(LocalCacheOptions.MAXIMUM_SIZE_DEFAULT, factory.options.getMaximumSize());
         assertEquals(Duration.ofMinutes(1L), factory.options.getRefreshAfterWrite());
         assertEquals(LocalCacheOptions.RefreshMode.STALE_WHILE_REVALIDATE, factory.options.getRefreshMode());
     }

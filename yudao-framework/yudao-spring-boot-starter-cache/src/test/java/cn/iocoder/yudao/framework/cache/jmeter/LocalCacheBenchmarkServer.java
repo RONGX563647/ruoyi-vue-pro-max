@@ -1,11 +1,11 @@
 package cn.iocoder.yudao.framework.cache.jmeter;
 
-import cn.iocoder.yudao.framework.cache.caffeine.CaffeineLocalCacheFactory;
-import cn.iocoder.yudao.framework.cache.guava.GuavaLocalCacheFactory;
-import cn.iocoder.yudao.framework.cache.jetcache.JetCacheLocalCacheFactory;
-import cn.iocoder.yudao.framework.common.util.cache.LocalCache;
-import cn.iocoder.yudao.framework.common.util.cache.LocalCacheFactory;
-import cn.iocoder.yudao.framework.common.util.cache.LocalCacheOptions;
+import cn.iocoder.yudao.framework.cache.core.caffeine.CaffeineLocalCacheFactory;
+import cn.iocoder.yudao.framework.cache.core.guava.GuavaLocalCacheFactory;
+import cn.iocoder.yudao.framework.cache.core.jetcache.JetCacheLocalCacheFactory;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCache;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheFactory;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheOptions;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 

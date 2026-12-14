@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.framework.cache.config;
 
-import cn.iocoder.yudao.framework.common.util.cache.LocalCacheFactory;
-import cn.iocoder.yudao.framework.common.util.cache.LocalCaches;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCacheFactory;
+import cn.iocoder.yudao.framework.common.util.cache.core.LocalCaches;
 import org.springframework.beans.factory.InitializingBean;
 
 /**
