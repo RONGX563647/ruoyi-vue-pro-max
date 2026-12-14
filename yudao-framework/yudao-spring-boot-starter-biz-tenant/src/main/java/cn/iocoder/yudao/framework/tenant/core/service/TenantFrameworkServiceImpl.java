@@ -3,10 +3,9 @@ package cn.iocoder.yudao.framework.tenant.core.service;
 import cn.iocoder.yudao.framework.common.biz.system.tenant.TenantCommonApi;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.cache.CacheUtils;
-import com.google.common.cache.CacheLoader;
-import com.google.common.cache.LoadingCache;
+import cn.iocoder.yudao.framework.common.util.cache.LocalCache;
+import cn.iocoder.yudao.framework.common.util.cache.LocalCacheLoader;
 import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
 
 import java.time.Duration;
 import java.util.List;
@@ -26,9 +25,9 @@ public class TenantFrameworkServiceImpl implements TenantFrameworkService {
     /**
      * 针对 {@link #getTenantIdList()} 的缓存
      */
-    private final LoadingCache<Object, List<Long>> getTenantIdListCache = CacheUtils.buildAsyncReloadingCache(
+    private final LocalCache<Object, List<Long>> getTenantIdListCache = CacheUtils.buildAsyncReloadingCache(
             Duration.ofMinutes(1L), // 过期时间 1 分钟
-            new CacheLoader<Object, List<Long>>() {
+            new LocalCacheLoader<Object, List<Long>>() {
 
                 @Override
                 public List<Long> load(Object key) {
@@ -40,9 +39,9 @@ public class TenantFrameworkServiceImpl implements TenantFrameworkService {
     /**
      * 针对 {@link #validTenant(Long)} 的缓存
      */
-    private final LoadingCache<Long, ServiceException> validTenantCache = CacheUtils.buildAsyncReloadingCache(
+    private final LocalCache<Long, ServiceException> validTenantCache = CacheUtils.buildAsyncReloadingCache(
             Duration.ofMinutes(1L), // 过期时间 1 分钟
-            new CacheLoader<Long, ServiceException>() {
+            new LocalCacheLoader<Long, ServiceException>() {
 
                 @Override
                 public ServiceException load(Long id) {
@@ -57,14 +56,13 @@ public class TenantFrameworkServiceImpl implements TenantFrameworkService {
             });
 
     @Override
-    @SneakyThrows
     public List<Long> getTenantIdList() {
         return getTenantIdListCache.get(Boolean.TRUE);
     }
 
     @Override
     public void validTenant(Long id) {
-        ServiceException serviceException = validTenantCache.getUnchecked(id);
+        ServiceException serviceException = validTenantCache.get(id);
         if (serviceException != SERVICE_EXCEPTION_NULL) {
             throw serviceException;
         }

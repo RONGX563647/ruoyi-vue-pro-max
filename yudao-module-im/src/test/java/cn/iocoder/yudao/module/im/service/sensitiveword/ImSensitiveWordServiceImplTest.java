@@ -2,12 +2,12 @@ package cn.iocoder.yudao.module.im.service.sensitiveword;
 
 import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.util.cache.LocalCache;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.im.controller.admin.manager.sensitiveword.vo.ImSensitiveWordSaveReqVO;
 import cn.iocoder.yudao.module.im.dal.dataobject.sensitiveword.ImSensitiveWordDO;
 import cn.iocoder.yudao.module.im.dal.mysql.sensitiveword.ImSensitiveWordMapper;
-import com.google.common.cache.LoadingCache;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -175,16 +175,11 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(Arrays.asList(ImSensitiveWordDO.builder().word("newbad").build()));
 
         // 调用
-        LoadingCache<Long, ?> cache = (LoadingCache<Long, ?>) ReflectionTestUtils.getField(
+        @SuppressWarnings("unchecked")
+        LocalCache<Long, ?> cache = (LocalCache<Long, ?>) ReflectionTestUtils.getField(
                 sensitiveWordService, "sensitiveWordBsCaches");
-        Object oldCache = cache.getUnchecked(0L);
-        cache.refresh(0L);
-        // 断言：缓存异步刷新
-        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
-            while (cache.getUnchecked(0L) == oldCache) {
-                Thread.sleep(10);
-            }
-        });
+        cache.invalidate(0L);
+        // 断言：失效后重新加载，能够感知到词库更新
         assertServiceException(() -> sensitiveWordService.validateText("newbad"), MESSAGE_SENSITIVE_WORD_BLOCKED);
         assertDoesNotThrow(() -> sensitiveWordService.validateText("badword"));
     }

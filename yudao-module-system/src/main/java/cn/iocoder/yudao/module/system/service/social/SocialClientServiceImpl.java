@@ -20,6 +20,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.cache.CacheUtils;
+import cn.iocoder.yudao.framework.common.util.cache.LocalCache;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialWxQrcodeReqDTO;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialWxaOrderNotifyConfirmReceiveReqDTO;
@@ -35,8 +36,6 @@ import cn.iocoder.yudao.module.system.framework.justauth.core.AuthRequestFactory
 import com.binarywang.spring.starter.wxjava.miniapp.properties.WxMaProperties;
 import com.binarywang.spring.starter.wxjava.mp.properties.WxMpProperties;
 import com.google.common.annotations.VisibleForTesting;
-import com.google.common.cache.CacheLoader;
-import com.google.common.cache.LoadingCache;
 import com.xkcoding.justauth.autoconfigure.JustAuthProperties;
 import javax.annotation.Resource;
 import lombok.SneakyThrows;
@@ -133,16 +132,11 @@ public class SocialClientServiceImpl implements SocialClientService {
      *
      * 为什么要做 WxMpService 缓存？因为 WxMpService 构建成本比较大，所以尽量保证它是单例。
      */
-    private final LoadingCache<String, WxMpService> wxMpServiceCache = CacheUtils.buildAsyncReloadingCache(
+    private final LocalCache<String, WxMpService> wxMpServiceCache = CacheUtils.buildAsyncReloadingCache(
             Duration.ofSeconds(10L),
-            new CacheLoader<String, WxMpService>() {
-
-                @Override
-                public WxMpService load(String key) {
-                    String[] keys = key.split(":");
-                    return buildWxMpService(keys[0], keys[1]);
-                }
-
+            key -> {
+                String[] keys = key.split(":");
+                return buildWxMpService(keys[0], keys[1]);
             });
 
     @Resource
@@ -154,16 +148,11 @@ public class SocialClientServiceImpl implements SocialClientService {
      *
      * 说明同 {@link #wxMpServiceCache} 变量
      */
-    private final LoadingCache<String, WxMaService> wxMaServiceCache = CacheUtils.buildAsyncReloadingCache(
+    private final LocalCache<String, WxMaService> wxMaServiceCache = CacheUtils.buildAsyncReloadingCache(
             Duration.ofSeconds(10L),
-            new CacheLoader<String, WxMaService>() {
-
-                @Override
-                public WxMaService load(String key) {
-                    String[] keys = key.split(":");
-                    return buildWxMaService(keys[0], keys[1]);
-                }
-
+            key -> {
+                String[] keys = key.split(":");
+                return buildWxMaService(keys[0], keys[1]);
             });
 
     @Resource
@@ -356,7 +345,7 @@ public class SocialClientServiceImpl implements SocialClientService {
         SocialClientDO client = socialClientMapper.selectBySocialTypeAndUserType(
                 SocialTypeEnum.WECHAT_MP.getType(), userType);
         if (client != null && CommonStatusEnum.isEnable(client.getStatus())) {
-            return wxMpServiceCache.getUnchecked(client.getClientId() + ":" + client.getClientSecret());
+            return wxMpServiceCache.get(client.getClientId() + ":" + client.getClientSecret());
         }
         // 2. 不存在 DB 配置项，则使用 application-*.yaml 对应的 WxMpService 对象
         return wxMpService;
@@ -545,7 +534,7 @@ public class SocialClientServiceImpl implements SocialClientService {
         SocialClientDO client = socialClientMapper.selectBySocialTypeAndUserType(
                 SocialTypeEnum.WECHAT_MINI_PROGRAM.getType(), userType);
         if (client != null && CommonStatusEnum.isEnable(client.getStatus())) {
-            return wxMaServiceCache.getUnchecked(client.getClientId() + ":" + client.getClientSecret());
+            return wxMaServiceCache.get(client.getClientId() + ":" + client.getClientSecret());
         }
         // 2. 不存在 DB 配置项，则使用 application-*.yaml 对应的 WxMaService 对象
         return wxMaService;

@@ -3,11 +3,11 @@ package cn.iocoder.yudao.module.iot.gateway.service.device;
 import cn.hutool.core.lang.Assert;
 import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.cache.LocalCache;
+import cn.iocoder.yudao.framework.common.util.cache.LocalCacheLoader;
 import cn.iocoder.yudao.module.iot.core.biz.IotDeviceCommonApi;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotDeviceGetReqDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotDeviceRespDTO;
-import com.google.common.cache.CacheLoader;
-import com.google.common.cache.LoadingCache;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -30,9 +30,9 @@ public class IotDeviceServiceImpl implements IotDeviceService {
     /**
      * 通过 id 查询设备的缓存
      */
-    private final LoadingCache<Long, IotDeviceRespDTO> deviceCaches = buildAsyncReloadingCache(
+    private final LocalCache<Long, IotDeviceRespDTO> deviceCaches = buildAsyncReloadingCache(
             CACHE_EXPIRE,
-            new CacheLoader<Long, IotDeviceRespDTO>() {
+            new LocalCacheLoader<Long, IotDeviceRespDTO>() {
 
                 @Override
                 public IotDeviceRespDTO load(Long id) {
@@ -49,9 +49,9 @@ public class IotDeviceServiceImpl implements IotDeviceService {
     /**
      * 通过 productKey + deviceName 查询设备的缓存
      */
-    private final LoadingCache<KeyValue<String, String>, IotDeviceRespDTO> deviceCaches2 = buildAsyncReloadingCache(
+    private final LocalCache<KeyValue<String, String>, IotDeviceRespDTO> deviceCaches2 = buildAsyncReloadingCache(
             CACHE_EXPIRE,
-            new CacheLoader<KeyValue<String, String>, IotDeviceRespDTO>() {
+            new LocalCacheLoader<KeyValue<String, String>, IotDeviceRespDTO>() {
 
                 @Override
                 public IotDeviceRespDTO load(KeyValue<String, String> kv) {
@@ -63,6 +63,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
                     deviceCaches.put(device.getId(), device);
                     return device;
                 }
+
             });
 
     @Resource
@@ -70,12 +71,12 @@ public class IotDeviceServiceImpl implements IotDeviceService {
 
     @Override
     public IotDeviceRespDTO getDeviceFromCache(String productKey, String deviceName) {
-        return deviceCaches2.getUnchecked(new KeyValue<>(productKey, deviceName));
+        return deviceCaches2.get(new KeyValue<>(productKey, deviceName));
     }
 
     @Override
     public IotDeviceRespDTO getDeviceFromCache(Long id) {
-        return deviceCaches.getUnchecked(id);
+        return deviceCaches.get(id);
     }
 
 }

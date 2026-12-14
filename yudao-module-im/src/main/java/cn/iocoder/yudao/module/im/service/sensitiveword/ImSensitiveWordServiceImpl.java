@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.cache.CacheUtils;
+import cn.iocoder.yudao.framework.common.util.cache.LocalCache;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -15,10 +16,6 @@ import cn.iocoder.yudao.module.im.dal.dataobject.sensitiveword.ImSensitiveWordDO
 import cn.iocoder.yudao.module.im.dal.mysql.sensitiveword.ImSensitiveWordMapper;
 import com.github.houbb.sensitive.word.bs.SensitiveWordBs;
 import com.github.houbb.sensitive.word.support.allow.WordAllows;
-import com.google.common.cache.CacheLoader;
-import com.google.common.cache.LoadingCache;
-import com.google.common.util.concurrent.Futures;
-import com.google.common.util.concurrent.ListenableFuture;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +26,8 @@ import javax.annotation.Resource;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -79,34 +78,18 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
     /**
      * 租户 → SensitiveWordBs 实例的本地缓存；关闭多租户时共用一个缓存
      * <p>
-     * 每分钟触发一次异步 reload，先读 max(update_time)，没变就复用旧实例（避免 trie 重建），变了才重新读词库 + 重建。
+     * 每分钟触发一次异步刷新：先读 max(update_time)，没变就复用旧实例（避免 trie 重建），变了才重新读词库 + 重建。
      * 单实例 CRUD 后另外通过 {@link #invalidateSensitiveWordBsCaches()} 立即让本机失效，多实例靠定时刷新最长 1 分钟内收敛。
      */
-    @SuppressWarnings({"Convert2Diamond", "NullableProblems"})
-    private final LoadingCache<Long, SensitiveWordBsCache> sensitiveWordBsCaches = CacheUtils.buildAsyncReloadingCache(
+    private final LocalCache<Long, SensitiveWordBsCache> sensitiveWordBsCaches = CacheUtils.buildAsyncReloadingCache(
             Duration.ofMinutes(1L), // 1 分钟过期
-            new CacheLoader<Long, SensitiveWordBsCache>() {
+            // 异步刷新线程独立于业务线程，没有租户上下文；必须显式 TenantUtils.execute 设置，否则租户拦截器会按当前线程的空上下文拼 SQL
+            tenantId -> TenantUtils.execute(tenantEnable ? tenantId : null, () -> loadWithReuse(tenantId)));
 
-                @Override
-                public SensitiveWordBsCache load(Long tenantId) {
-                    return loadFresh(tenantId);
-                }
-
-                @Override
-                public ListenableFuture<SensitiveWordBsCache> reload(Long tenantId, SensitiveWordBsCache oldValue) {
-                    // 异步刷新线程独立于业务线程，没有租户上下文；必须显式 TenantUtils.execute 设置，否则租户拦截器会按当前线程的空上下文拼 SQL
-                    return Futures.immediateFuture(TenantUtils.execute(tenantEnable ? tenantId : null, () -> {
-                        LocalDateTime currentMax = sensitiveWordMapper.selectMaxUpdateTime(tenantId);
-                        // 没变 → 复用旧实例，避免无谓地重建 trie
-                        if (ObjectUtil.equal(oldValue.getMaxUpdateTime(), currentMax)) {
-                            return oldValue;
-                        }
-                        // 变了 → 重新读词库并重建 trie
-                        return loadFresh(tenantId);
-                    }));
-                }
-
-            });
+    /**
+     * 最近一次构建的实例，用于刷新时对比 max(update_time)，避免无谓地重建 trie
+     */
+    private final Map<Long, SensitiveWordBsCache> loadedSensitiveWordBsCaches = new ConcurrentHashMap<>();
 
     @Override
     public void validateText(String text) {
@@ -114,7 +97,7 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
             return;
         }
         Long cacheKey = tenantEnable ? TenantContextHolder.getRequiredTenantId() : SINGLE_TENANT_CACHE_KEY;
-        SensitiveWordBs bs = sensitiveWordBsCaches.getUnchecked(cacheKey).getBs();
+        SensitiveWordBs bs = sensitiveWordBsCaches.get(cacheKey).getBs();
         if (bs.contains(text)) {
             throw exception(MESSAGE_SENSITIVE_WORD_BLOCKED);
         }
@@ -181,25 +164,32 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
     }
 
     /**
-     * 在指定租户下读取启用的敏感词并构建检测器，同时记下当时的 max(update_time) 作为下次刷新的基线
+     * 加载缓存：max(update_time) 没变时复用旧实例，避免无谓地重建 trie
+     *
+     * <p>调用方需要通过 {@link TenantUtils#execute} 保证租户上下文存在。</p>
      *
      * @param tenantId 租户编号；关闭多租户时是统一缓存键，不作为查询条件
      * @return 缓存条目
      */
-    private SensitiveWordBsCache loadFresh(Long tenantId) {
-        return TenantUtils.execute(tenantEnable ? tenantId : null, () -> {
-            // 先取基线时间再读词库：反过来在两次查询之间出现的新插入会被漏感知
-            LocalDateTime maxUpdateTime = sensitiveWordMapper.selectMaxUpdateTime(tenantId);
-            Integer status = CommonStatusEnum.ENABLE.getStatus();
-            List<ImSensitiveWordDO> words = sensitiveWordMapper.selectListByStatus(status);
-            // 构建敏感词检测器
-            // 词库只认后台配置：清空库内置白名单，避免“曹操”“幸运”等内置放行词屏蔽已启用的敏感词
-            SensitiveWordBs bs = SensitiveWordBs.newInstance()
-                    .wordDeny(() -> convertList(words, ImSensitiveWordDO::getWord))
-                    .wordAllow(WordAllows.empty())
-                    .init();
-            return new SensitiveWordBsCache(bs, maxUpdateTime);
-        });
+    private SensitiveWordBsCache loadWithReuse(Long tenantId) {
+        SensitiveWordBsCache oldValue = loadedSensitiveWordBsCaches.get(tenantId);
+        // 先取基线时间再读词库：反过来在两次查询之间出现的新插入会被漏感知
+        LocalDateTime maxUpdateTime = sensitiveWordMapper.selectMaxUpdateTime(tenantId);
+        // 没变 → 复用旧实例，避免无谓地重建 trie
+        if (oldValue != null && ObjectUtil.equal(oldValue.getMaxUpdateTime(), maxUpdateTime)) {
+            return oldValue;
+        }
+        // 变了（或首次加载）→ 重新读词库并重建 trie
+        Integer status = CommonStatusEnum.ENABLE.getStatus();
+        List<ImSensitiveWordDO> words = sensitiveWordMapper.selectListByStatus(status);
+        // 词库只认后台配置：清空库内置白名单，避免“曹操”“幸运”等内置放行词屏蔽已启用的敏感词
+        SensitiveWordBs bs = SensitiveWordBs.newInstance()
+                .wordDeny(() -> convertList(words, ImSensitiveWordDO::getWord))
+                .wordAllow(WordAllows.empty())
+                .init();
+        SensitiveWordBsCache newValue = new SensitiveWordBsCache(bs, maxUpdateTime);
+        loadedSensitiveWordBsCaches.put(tenantId, newValue);
+        return newValue;
     }
 
     /**
@@ -209,14 +199,17 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
      */
     private void invalidateSensitiveWordBsCaches() {
         if (!tenantEnable) {
+            loadedSensitiveWordBsCaches.remove(SINGLE_TENANT_CACHE_KEY);
             sensitiveWordBsCaches.invalidate(SINGLE_TENANT_CACHE_KEY);
             return;
         }
         Long tenantId = TenantContextHolder.getTenantId();
         if (tenantId != null) {
+            loadedSensitiveWordBsCaches.remove(tenantId);
             sensitiveWordBsCaches.invalidate(tenantId);
             return;
         }
+        loadedSensitiveWordBsCaches.clear();
         sensitiveWordBsCaches.invalidateAll();
     }
 
